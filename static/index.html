@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Translator</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Real-Time Translator</h1>
+            <p>Translate speech, text and objects in real-time</p>
+        </header>
+
+        <main>
+            <!-- Mode Toggle -->
+            <div class="mode-selector">
+                <button id="voiceMode" class="mode-btn active">Voice Mode</button>
+                <button id="textMode" class="mode-btn">Text Mode</button>
+                <button id="cameraMode" class="mode-btn">Camera Mode</button>
+                <button id="ocrMode" class="mode-btn">📷 OCR Photo</button>
+            </div>
+
+            <!-- Language Selection with Swap -->
+            <div class="language-selector">
+                <div class="language-row">
+                    <div class="language-item">
+                        <label for="sourceLanguage">From:</label>
+                        <select id="sourceLanguage">
+                            <option value="auto">Auto Detect</option>
+                            <option value="en">English</option>
+                            <option value="es">Spanish</option>
+                            <option value="fr">French</option>
+                            <option value="de">German</option>
+                            <option value="it">Italian</option>
+                            <option value="pt">Portuguese</option>
+                            <option value="ru">Russian</option>
+                            <option value="ja">Japanese</option>
+                            <option value="ko">Korean</option>
+                            <option value="zh">Chinese</option>
+                            <option value="ar">Arabic</option>
+                            <option value="hi">Hindi</option>
+                        </select>
+                    </div>
+
+                    <button id="swapLanguages" class="swap-btn" title="Swap Languages">⇄</button>
+
+                    <div class="language-item">
+                        <label for="targetLanguage">To:</label>
+                        <select id="targetLanguage">
+                            <option value="es">Spanish</option>
+                            <option value="en">English</option>
+                            <option value="fr">French</option>
+                            <option value="de">German</option>
+                            <option value="it">Italian</option>
+                            <option value="pt">Portuguese</option>
+                            <option value="ru">Russian</option>
+                            <option value="ja">Japanese</option>
+                            <option value="ko">Korean</option>
+                            <option value="zh">Chinese</option>
+                            <option value="ar">Arabic</option>
+                            <option value="hi">Hindi</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Voice Mode Interface -->
+            <div id="voiceInterface" class="mode-interface">
+                <div class="controls">
+                    <button id="startListening" class="control-btn">Start Listening</button>
+                    <button id="stopListening" class="control-btn" disabled>Stop Listening</button>
+                </div>
+                <div class="status" id="voiceStatus">Ready to listen</div>
+                <div class="text-display">
+                    <div class="original-text">
+                        <h3>Original Text:</h3>
+                        <p id="originalText">Speak something...</p>
+                    </div>
+                    <div class="translated-text">
+                        <h3>Translation:</h3>
+                        <p id="translatedText">Translation will appear here...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Text Mode Interface -->
+            <div id="textInterface" class="mode-interface hidden">
+                <div class="text-input-container">
+                    <div class="input-section">
+                        <h3>Enter Text to Translate:</h3>
+                        <textarea
+                            id="textInput"
+                            placeholder="Type or paste text here..."
+                            rows="5"
+                        ></textarea>
+                        <div class="text-controls">
+                            <button id="translateText" class="control-btn">Translate</button>
+                            <button id="clearText" class="control-btn">Clear</button>
+                        </div>
+                    </div>
+                    <div class="output-section">
+                        <h3>Translation:</h3>
+                        <div id="textTranslationOutput" class="translation-output">
+                            Translation will appear here...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Camera Mode Interface -->
+            <div id="cameraInterface" class="mode-interface hidden">
+                <div class="controls">
+                    <button id="startCamera" class="control-btn">Start Camera</button>
+                    <button id="stopCamera" class="control-btn" disabled>Stop Camera</button>
+                    <button id="switchCamera" class="control-btn" disabled>Switch Camera</button>
+                </div>
+                <div class="status" id="cameraStatus">Ready to start camera</div>
+                <div class="camera-container">
+                    <video id="videoElement" autoplay muted playsinline></video>
+                    <canvas id="detectionCanvas"></canvas>
+                </div>
+                <div class="detection-results">
+                    <h3>Detected Objects:</h3>
+                    <div id="detectedObjects">Point camera at objects to detect them...</div>
+                </div>
+            </div>
+
+            <!-- OCR Mode Interface -->
+            <div id="ocrInterface" class="mode-interface hidden">
+                <div class="controls">
+                    <button id="startOcrCamera" class="control-btn">Start Camera</button>
+                    <button id="captureOcrPhoto" class="control-btn" disabled>📷 Capture Photo</button>
+                    <button id="stopOcrCamera" class="control-btn" disabled>Stop Camera</button>
+                </div>
+                <div class="status" id="ocrStatus">Ready to start camera for OCR</div>
+                <div class="camera-container">
+                    <video id="ocrVideoElement" autoplay muted playsinline></video>
+                </div>
+                <div class="ocr-results">
+                    <h3>OCR Results:</h3>
+                    <div id="ocrOutput">Take a photo to extract text...</div>
+                </div>
+            </div>
+
+            <!-- Error Messages -->
+            <div id="errorMessage" class="error-message hidden"></div>
+
+            <!-- Performance Stats -->
+            <div id="performanceStats" class="performance-stats"></div>
+        </main>
+    </div>
+
+    <!-- TensorFlow.js and COCO-SSD Model -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.2/dist/coco-ssd.min.js"></script>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>
