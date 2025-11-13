@@ -20,13 +20,7 @@ from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from googletrans import Translator, LANGUAGES
 
-try:
-    import pytesseract
-    from PIL import Image
-    OCR_AVAILABLE = True
-except ImportError:
-    OCR_AVAILABLE = False
-    print("Warning: pytesseract/PIL not available. OCR features disabled.")
+
 
 # ==================== CONFIGURATION ====================
 
@@ -636,114 +630,7 @@ def detect_language():
             'message': 'Could not detect language'
         }), 500
 
-@app.route('/ocr', methods=['POST', 'OPTIONS'])
-@handle_errors
-def ocr_image():
-    """Extract text from image using Web OCR API"""
 
-    if request.method == 'OPTIONS':
-        return '', 204
-
-    if not request.is_json:
-        return jsonify({
-            'error': 'Invalid request',
-            'message': 'Request must be JSON with base64 image'
-        }), 400
-
-    data = request.get_json()
-
-    if not data or 'image' not in data:
-        return jsonify({
-            'error': 'Missing image data',
-            'message': 'base64 image data required'
-        }), 400
-
-    try:
-        # Use OCR.space free API as fallback
-        import requests
-
-        # Prepare image for OCR.space API
-        image_data = data['image']
-        if ',' in image_data:
-            image_data = image_data.split(',')[1]
-
-        # Try multiple OCR approaches for better accuracy
-        extracted_text = ''
-        
-        # Method 1: OCR.space with enhanced settings
-        ocr_url = 'https://api.ocr.space/parse/image'
-        payload = {
-            'base64Image': f'data:image/jpeg;base64,{image_data}',
-            'apikey': 'helloworld',
-            'language': 'eng',
-            'isOverlayRequired': False,
-            'OCREngine': 2,  # Use better engine
-            'scale': True,
-            'isTable': False,
-            'detectOrientation': True
-        }
-
-        response = requests.post(ocr_url, data=payload, timeout=30)
-        result = response.json()
-
-        if result.get('IsErroredOnProcessing'):
-            raise Exception(result.get('ErrorMessage', 'OCR processing failed'))
-
-        # Extract and clean text
-        extracted_text = ''
-        if result.get('ParsedResults'):
-            raw_text = result['ParsedResults'][0].get('ParsedText', '').strip()
-            # Clean OCR noise aggressively
-            import re
-            # Remove UI elements and noise
-            cleaned = re.sub(r'\d+\s*[A-Z]\s*=+', '', raw_text)  # Remove "26 B ==="
-            cleaned = re.sub(r'Background\s+\w+\s+\w+', '', cleaned, flags=re.IGNORECASE)  # Remove "Background li abri"
-            cleaned = re.sub(r'Search\s+\w+\s+\w+\d*', '', cleaned, flags=re.IGNORECASE)  # Remove "Search FIO F12"
-            cleaned = re.sub(r'[=]{2,}', '', cleaned)  # Remove === patterns
-            cleaned = re.sub(r'\b[A-Z]\d+\b', '', cleaned)  # Remove F12, B26 etc
-            cleaned = re.sub(r'\ba\s+Search\b', '', cleaned, flags=re.IGNORECASE)  # Remove "a Search"
-            cleaned = re.sub(r'\s+', ' ', cleaned)  # Multiple spaces to single
-            extracted_text = cleaned.strip()
-
-        if not extracted_text:
-            return jsonify({
-                'extracted_text': '',
-                'detected_language': 'unknown',
-                'message': 'No text found in image'
-            }), 200
-
-        # Detect language
-        detected_lang = 'en'  # default
-        try:
-            detection = translation_manager.translator.detect(extracted_text)
-            detected_lang = detection.lang
-        except:
-            pass
-
-        # Translate if target language specified
-        translation = None
-        if 'target_language' in data and data['target_language'] != detected_lang:
-            try:
-                translation = translation_manager.translate(
-                    extracted_text,
-                    data['target_language'],
-                    detected_lang
-                )
-            except Exception as e:
-                logger.error(f"OCR translation failed: {e}")
-
-        return jsonify({
-            'extracted_text': extracted_text,
-            'detected_language': detected_lang,
-            'translation': translation
-        }), 200
-
-    except Exception as e:
-        logger.error(f"OCR processing failed: {e}")
-        return jsonify({
-            'error': 'OCR failed',
-            'message': str(e)
-        }), 500
 
 # ==================== ERROR HANDLERS ====================
 
@@ -1009,19 +896,19 @@ header p {
     pointer-events: none;
 }
 
-.detection-results, .ocr-results {
+.detection-results {
     margin-top: 20px;
     padding: 20px;
     background: #f8f9fa;
     border-radius: 8px;
 }
 
-.detection-results h3, .ocr-results h3 {
+.detection-results h3 {
     margin-bottom: 15px;
     color: #333;
 }
 
-#detectedObjects, #ocrOutput {
+#detectedObjects {
     font-size: 1.1rem;
     line-height: 1.6;
     min-height: 60px;
@@ -1132,7 +1019,7 @@ class RealTimeTranslator {
         this.camera = null;
         this.model = null;
         this.detectionInterval = null;
-        this.ocrCamera = null;
+
         
         this.init();
     }
@@ -1149,7 +1036,7 @@ class RealTimeTranslator {
         document.getElementById('voiceMode').addEventListener('click', () => this.switchMode('voice'));
         document.getElementById('textMode').addEventListener('click', () => this.switchMode('text'));
         document.getElementById('cameraMode').addEventListener('click', () => this.switchMode('camera'));
-        document.getElementById('ocrMode').addEventListener('click', () => this.switchMode('ocr'));
+
         
         // Voice controls
         document.getElementById('startListening').addEventListener('click', () => this.startListening());
@@ -1163,10 +1050,7 @@ class RealTimeTranslator {
         document.getElementById('startCamera').addEventListener('click', () => this.startCamera());
         document.getElementById('stopCamera').addEventListener('click', () => this.stopCamera());
         
-        // OCR controls
-        document.getElementById('startOcrCamera').addEventListener('click', () => this.startOcrCamera());
-        document.getElementById('captureOcrPhoto').addEventListener('click', () => this.captureOcrPhoto());
-        document.getElementById('stopOcrCamera').addEventListener('click', () => this.stopOcrCamera());
+
         
         // Language swap
         document.getElementById('swapLanguages').addEventListener('click', () => this.swapLanguages());
@@ -1176,7 +1060,7 @@ class RealTimeTranslator {
         // Stop current activities
         this.stopListening();
         this.stopCamera();
-        this.stopOcrCamera();
+
         
         // Update UI
         document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
@@ -1400,71 +1284,7 @@ class RealTimeTranslator {
         }
     }
     
-    async startOcrCamera() {
-        try {
-            this.ocrCamera = await navigator.mediaDevices.getUserMedia({ video: true });
-            const video = document.getElementById('ocrVideoElement');
-            video.srcObject = this.ocrCamera;
-            
-            document.getElementById('startOcrCamera').disabled = true;
-            document.getElementById('captureOcrPhoto').disabled = false;
-            document.getElementById('stopOcrCamera').disabled = false;
-            
-            this.updateStatus('OCR camera active - Ready to capture');
-        } catch (error) {
-            this.showError('Camera access failed: ' + error.message);
-        }
-    }
-    
-    stopOcrCamera() {
-        if (this.ocrCamera) {
-            this.ocrCamera.getTracks().forEach(track => track.stop());
-            this.ocrCamera = null;
-        }
-        
-        document.getElementById('startOcrCamera').disabled = false;
-        document.getElementById('captureOcrPhoto').disabled = true;
-        document.getElementById('stopOcrCamera').disabled = true;
-        this.updateStatus('OCR camera stopped');
-    }
-    
-    async captureOcrPhoto() {
-        const video = document.getElementById('ocrVideoElement');
-        const canvas = document.createElement('canvas');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(video, 0, 0);
-        
-        const imageData = canvas.toDataURL('image/jpeg', 0.8);
-        
-        try {
-            const targetLang = document.getElementById('targetLanguage').value;
-            const response = await fetch('/ocr', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ image: imageData, target_language: targetLang })
-            });
-            
-            const result = await response.json();
-            
-            let output = '';
-            if (result.extracted_text) {
-                output += `<strong>Extracted Text:</strong><br>${result.extracted_text}<br><br>`;
-                
-                if (result.translation) {
-                    output += `<strong>Translation:</strong><br>${result.translation.translated_text}`;
-                }
-            } else {
-                output = 'No text found in image';
-            }
-            
-            document.getElementById('ocrOutput').innerHTML = output;
-        } catch (error) {
-            this.showError('OCR failed: ' + error.message);
-        }
-    }
+
     
     swapLanguages() {
         const source = document.getElementById('sourceLanguage');
@@ -1526,7 +1346,7 @@ def get_inline_html():
                 <button id="voiceMode" class="mode-btn active">Voice Mode</button>
                 <button id="textMode" class="mode-btn">Text Mode</button>
                 <button id="cameraMode" class="mode-btn">Camera Mode</button>
-                <button id="ocrMode" class="mode-btn">📷 OCR Photo</button>
+
             </div>
 
             <!-- Language Selection with Swap -->
@@ -1633,22 +1453,7 @@ def get_inline_html():
                 </div>
             </div>
 
-            <!-- OCR Mode Interface -->
-            <div id="ocrInterface" class="mode-interface hidden">
-                <div class="controls">
-                    <button id="startOcrCamera" class="control-btn">Start Camera</button>
-                    <button id="captureOcrPhoto" class="control-btn" disabled>📷 Capture Photo</button>
-                    <button id="stopOcrCamera" class="control-btn" disabled>Stop Camera</button>
-                </div>
-                <div class="status" id="ocrStatus">Ready to start camera for OCR</div>
-                <div class="camera-container">
-                    <video id="ocrVideoElement" autoplay muted playsinline></video>
-                </div>
-                <div class="ocr-results">
-                    <h3>OCR Results:</h3>
-                    <div id="ocrOutput">Take a photo to extract text...</div>
-                </div>
-            </div>
+
 
             <!-- Error Messages -->
             <div id="errorMessage" class="error-message hidden"></div>
